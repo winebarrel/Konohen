@@ -25,10 +25,17 @@ struct WikiArticle: Identifiable, Hashable, Sendable {
 
 enum WikipediaError: LocalizedError {
     case badResponse(Int)
+    /// API がエラーを返した (HTTP は 200 のまま、本文に error が入る)
+    case api(code: String, info: String)
 
     var errorDescription: String? {
         switch self {
-        case .badResponse(let code): "Wikipediaからの応答が不正です (HTTP \(code))"
+        case .badResponse(let code):
+            "Wikipediaからの応答が不正です (HTTP \(code))"
+        case .api(let code, _) where code.hasSuffix("too-busy-error") || code == "maxlag":
+            "Wikipediaが混雑しています。しばらくしてから再試行してください。"
+        case .api(let code, let info):
+            "Wikipediaがエラーを返しました: \(info) (\(code))"
         }
     }
 }
@@ -120,11 +127,26 @@ struct WikipediaClient: Sendable {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw WikipediaError.badResponse(http.statusCode)
         }
-        return try JSONDecoder().decode(type, from: data)
+
+        let decoder = JSONDecoder()
+        // エラーを結果なしとして扱わないよう、先に error を確認する
+        if let apiError = try? decoder.decode(APIErrorResponse.self, from: data).error {
+            throw WikipediaError.api(code: apiError.code, info: apiError.info)
+        }
+        return try decoder.decode(type, from: data)
     }
 }
 
 // MARK: - API response
+
+private struct APIErrorResponse: Decodable {
+    struct APIError: Decodable {
+        let code: String
+        let info: String
+    }
+
+    let error: APIError?
+}
 
 private struct QueryResponse: Decodable {
     struct Query: Decodable {
