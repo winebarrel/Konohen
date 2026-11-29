@@ -10,6 +10,7 @@ struct WikiArticle: Identifiable, Hashable, Sendable {
     let thumbnailURL: URL?
     let pageURL: URL
     let distance: CLLocationDistance
+    let category: ArticleCategory
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -54,7 +55,7 @@ struct WikipediaClient: Sendable {
             .init(name: "ggscoord", value: "\(coordinate.latitude)|\(coordinate.longitude)"),
             .init(name: "ggsradius", value: String(radius)),
             .init(name: "ggslimit", value: String(limit)),
-            .init(name: "prop", value: "coordinates|pageimages|extracts|info"),
+            .init(name: "prop", value: "coordinates|pageimages|extracts|info|pageprops"),
             .init(name: "colimit", value: "max"),
             .init(name: "piprop", value: "thumbnail"),
             .init(name: "pithumbsize", value: "400"),
@@ -63,20 +64,17 @@ struct WikipediaClient: Sendable {
             .init(name: "explaintext", value: "1"),
             .init(name: "exlimit", value: "max"),
             .init(name: "inprop", value: "url"),
+            .init(name: "ppprop", value: "wikibase_item"),
         ]
 
-        var request = URLRequest(url: components.url!)
-        request.setValue("Konohen/1.0 (iOS map app)", forHTTPHeaderField: "User-Agent")
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw WikipediaError.badResponse(http.statusCode)
-        }
-
-        let decoded = try JSONDecoder().decode(QueryResponse.self, from: data)
+        let decoded = try await fetch(QueryResponse.self, from: components.url!)
+        let pages = decoded.query?.pages ?? []
         let origin = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
 
-        return (decoded.query?.pages ?? []).compactMap { page -> WikiArticle? in
+        // 種別が取れなくても記事は表示したいので、失敗したら「その他」にする
+        let classIDs = (try? await wikidataClassIDs(for: pages.compactMap { $0.pageprops?.wikibaseItem })) ?? [:]
+
+        return pages.compactMap { page -> WikiArticle? in
             guard let coord = page.coordinates?.first,
                   let url = URL(string: page.fullurl ?? "")
             else { return nil }
@@ -89,10 +87,40 @@ struct WikipediaClient: Sendable {
                 longitude: coord.lon,
                 thumbnailURL: page.thumbnail.flatMap { URL(string: $0.source) },
                 pageURL: url,
-                distance: origin.distance(from: location)
+                distance: origin.distance(from: location),
+                category: ArticleCategory(classIDs: page.pageprops?.wikibaseItem.flatMap { classIDs[$0] } ?? [])
             )
         }
         .sorted { $0.distance < $1.distance }
+    }
+
+    /// Wikidata から各アイテムの「分類」(P31) を取得する。キーはアイテムの QID。
+    private func wikidataClassIDs(for itemIDs: [String]) async throws -> [String: [String]] {
+        guard !itemIDs.isEmpty else { return [:] }
+
+        var components = URLComponents(string: "https://www.wikidata.org/w/api.php")!
+        components.queryItems = [
+            .init(name: "action", value: "wbgetentities"),
+            .init(name: "format", value: "json"),
+            .init(name: "ids", value: itemIDs.joined(separator: "|")),
+            .init(name: "props", value: "claims")
+        ]
+
+        let decoded = try await fetch(EntitiesResponse.self, from: components.url!)
+        return decoded.entities.mapValues { entity in
+            (entity.claims?.instanceOf ?? []).compactMap { $0.mainsnak.datavalue?.value.id }
+        }
+    }
+
+    private func fetch<T: Decodable>(_ type: T.Type, from url: URL) async throws -> T {
+        var request = URLRequest(url: url)
+        request.setValue("Konohen/1.0 (iOS map app)", forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw WikipediaError.badResponse(http.statusCode)
+        }
+        return try JSONDecoder().decode(type, from: data)
     }
 }
 
@@ -110,6 +138,7 @@ private struct QueryResponse: Decodable {
         let fullurl: String?
         let coordinates: [Coordinate]?
         let thumbnail: Thumbnail?
+        let pageprops: PageProps?
     }
 
     struct Coordinate: Decodable {
@@ -122,4 +151,45 @@ private struct QueryResponse: Decodable {
     }
 
     let query: Query?
+}
+
+private struct EntitiesResponse: Decodable {
+    struct Entity: Decodable {
+        let claims: WikidataClaims?
+    }
+
+    struct Claim: Decodable {
+        let mainsnak: Snak
+    }
+
+    struct Snak: Decodable {
+        let datavalue: DataValue?
+    }
+
+    struct DataValue: Decodable {
+        let value: EntityID
+    }
+
+    struct EntityID: Decodable {
+        let id: String
+    }
+
+    let entities: [String: Entity]
+}
+
+private struct PageProps: Decodable {
+    let wikibaseItem: String?
+
+    enum CodingKeys: String, CodingKey {
+        case wikibaseItem = "wikibase_item"
+    }
+}
+
+/// 必要なのは「分類」(P31) だけなので、ほかのプロパティは読まない
+private struct WikidataClaims: Decodable {
+    let instanceOf: [EntitiesResponse.Claim]?
+
+    enum CodingKeys: String, CodingKey {
+        case instanceOf = "P31"
+    }
 }
