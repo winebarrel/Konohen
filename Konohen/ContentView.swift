@@ -1,0 +1,132 @@
+import CoreLocation
+import MapKit
+import SwiftUI
+
+struct ContentView: View {
+    @State private var position: MapCameraPosition = .region(
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 35.6812, longitude: 139.7671), // 東京駅
+            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+        )
+    )
+    @State private var tappedCoordinate: CLLocationCoordinate2D?
+    @State private var articles: [WikiArticle] = []
+    @State private var path: [WikiArticle] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var showSheet = false
+    @State private var searchTask: Task<Void, Never>?
+    @State private var locationManager = CLLocationManager()
+
+    private let client = WikipediaClient()
+
+    var body: some View {
+        MapReader { proxy in
+            Map(position: $position) {
+                UserAnnotation()
+
+                if let tappedCoordinate {
+                    Annotation("", coordinate: tappedCoordinate, anchor: .bottom) {
+                        Image(systemName: "mappin")
+                            .font(.title)
+                            .foregroundStyle(.red)
+                            .shadow(radius: 2)
+                    }
+                    .annotationTitles(.hidden)
+                }
+
+                ForEach(articles) { article in
+                    Annotation(article.title, coordinate: article.coordinate) {
+                        Button {
+                            open(article)
+                        } label: {
+                            Image(systemName: "book.closed.fill")
+                                .font(.caption)
+                                .foregroundStyle(.white)
+                                .padding(6)
+                                .background(Circle().fill(path.last == article ? Color.red : Color.orange))
+                                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .mapControls {
+                MapUserLocationButton()
+                MapCompass()
+                MapScaleView()
+            }
+            .onTapGesture { point in
+                if let coordinate = proxy.convert(point, from: .local) {
+                    search(at: coordinate)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !showSheet {
+                Text("地図をタップすると周辺のWikipedia記事を表示します")
+                    .font(.footnote)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 48)
+            }
+        }
+        .sheet(isPresented: $showSheet) {
+            ResultsSheet(
+                articles: articles,
+                isLoading: isLoading,
+                errorMessage: errorMessage,
+                path: $path,
+                onRetry: { tappedCoordinate.map(search(at:)) }
+            )
+            .presentationDetents([.fraction(0.35), .medium, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            .presentationContentInteraction(.scrolls)
+        }
+        .onChange(of: path) { _, newPath in
+            if let article = newPath.last {
+                withAnimation {
+                    position = .camera(MapCamera(
+                        centerCoordinate: article.coordinate,
+                        distance: position.camera?.distance ?? 5000
+                    ))
+                }
+            }
+        }
+        .onAppear {
+            locationManager.requestWhenInUseAuthorization()
+        }
+    }
+
+    private func open(_ article: WikiArticle) {
+        path = [article]
+        showSheet = true
+    }
+
+    private func search(at coordinate: CLLocationCoordinate2D) {
+        searchTask?.cancel()
+        tappedCoordinate = coordinate
+        path = []
+        isLoading = true
+        errorMessage = nil
+        showSheet = true
+
+        searchTask = Task {
+            do {
+                let result = try await client.nearbyArticles(at: coordinate)
+                guard !Task.isCancelled else { return }
+                articles = result
+            } catch {
+                guard !Task.isCancelled else { return }
+                articles = []
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
+    }
+}
+
+#Preview {
+    ContentView()
+}

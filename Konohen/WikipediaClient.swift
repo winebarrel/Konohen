@@ -1,0 +1,125 @@
+import CoreLocation
+import Foundation
+
+struct WikiArticle: Identifiable, Hashable, Sendable {
+    let id: Int
+    let title: String
+    let extract: String
+    let latitude: Double
+    let longitude: Double
+    let thumbnailURL: URL?
+    let pageURL: URL
+    let distance: CLLocationDistance
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var formattedDistance: String {
+        distance < 1000
+            ? String(format: "%.0f m", distance)
+            : String(format: "%.1f km", distance / 1000)
+    }
+}
+
+enum WikipediaError: LocalizedError {
+    case badResponse(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .badResponse(let code): "Wikipediaからの応答が不正です (HTTP \(code))"
+        }
+    }
+}
+
+/// Wikipedia の GeoSearch API で指定地点の周辺記事を取得する。
+struct WikipediaClient: Sendable {
+    /// 記事の言語 (ja.wikipedia.org など)
+    var language: String = {
+        let code = Locale.preferredLanguages.first.map { Locale(identifier: $0).language.languageCode?.identifier ?? "ja" } ?? "ja"
+        return code
+    }()
+
+    /// geosearch の検索半径の上限は 10km
+    var radius: Int = 10_000
+    var limit: Int = 20
+
+    func nearbyArticles(at coordinate: CLLocationCoordinate2D) async throws -> [WikiArticle] {
+        var components = URLComponents(string: "https://\(language).wikipedia.org/w/api.php")!
+        components.queryItems = [
+            .init(name: "action", value: "query"),
+            .init(name: "format", value: "json"),
+            .init(name: "formatversion", value: "2"),
+            .init(name: "generator", value: "geosearch"),
+            .init(name: "ggscoord", value: "\(coordinate.latitude)|\(coordinate.longitude)"),
+            .init(name: "ggsradius", value: String(radius)),
+            .init(name: "ggslimit", value: String(limit)),
+            .init(name: "prop", value: "coordinates|pageimages|extracts|info"),
+            .init(name: "colimit", value: "max"),
+            .init(name: "piprop", value: "thumbnail"),
+            .init(name: "pithumbsize", value: "400"),
+            .init(name: "pilimit", value: "max"),
+            .init(name: "exintro", value: "1"),
+            .init(name: "explaintext", value: "1"),
+            .init(name: "exlimit", value: "max"),
+            .init(name: "inprop", value: "url"),
+        ]
+
+        var request = URLRequest(url: components.url!)
+        request.setValue("Konohen/1.0 (iOS map app)", forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw WikipediaError.badResponse(http.statusCode)
+        }
+
+        let decoded = try JSONDecoder().decode(QueryResponse.self, from: data)
+        let origin = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+
+        return (decoded.query?.pages ?? []).compactMap { page -> WikiArticle? in
+            guard let coord = page.coordinates?.first,
+                  let url = URL(string: page.fullurl ?? "")
+            else { return nil }
+            let location = CLLocation(latitude: coord.lat, longitude: coord.lon)
+            return WikiArticle(
+                id: page.pageid,
+                title: page.title,
+                extract: page.extract ?? "",
+                latitude: coord.lat,
+                longitude: coord.lon,
+                thumbnailURL: page.thumbnail.flatMap { URL(string: $0.source) },
+                pageURL: url,
+                distance: origin.distance(from: location)
+            )
+        }
+        .sorted { $0.distance < $1.distance }
+    }
+}
+
+// MARK: - API response
+
+private struct QueryResponse: Decodable {
+    struct Query: Decodable {
+        let pages: [Page]
+    }
+
+    struct Page: Decodable {
+        let pageid: Int
+        let title: String
+        let extract: String?
+        let fullurl: String?
+        let coordinates: [Coordinate]?
+        let thumbnail: Thumbnail?
+    }
+
+    struct Coordinate: Decodable {
+        let lat: Double
+        let lon: Double
+    }
+
+    struct Thumbnail: Decodable {
+        let source: String
+    }
+
+    let query: Query?
+}
