@@ -18,6 +18,9 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showSheet = false
+    @State private var sheetDetent: PresentationDetent = .fraction(0.35)
+    /// 地図に今表示されている範囲 (ズームの大きさを保つために使う)
+    @State private var visibleRegion: MKCoordinateRegion?
     @State private var searchTask: Task<Void, Never>?
     @State private var locationManager = CLLocationManager()
 
@@ -49,6 +52,9 @@ struct ContentView: View {
                     }
                 }
             }
+            .onMapCameraChange(frequency: .onEnd) { context in
+                visibleRegion = context.region
+            }
             .mapControls {
                 MapUserLocationButton()
                 MapCompass()
@@ -78,17 +84,14 @@ struct ContentView: View {
                 path: $path,
                 onRetry: { tappedCoordinate.map(search(at:)) }
             )
-            .presentationDetents([.fraction(0.35), .medium, .large])
+            .presentationDetents([.fraction(0.35), .medium, .large], selection: $sheetDetent)
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .presentationContentInteraction(.scrolls)
         }
         .onChange(of: path) { _, newPath in
             if let article = newPath.last {
                 withAnimation {
-                    position = .camera(MapCamera(
-                        centerCoordinate: article.coordinate,
-                        distance: position.camera?.distance ?? 5000
-                    ))
+                    position = .region(regionShowing(article.coordinate))
                 }
             }
         }
@@ -119,6 +122,22 @@ struct ContentView: View {
         } catch {
             // 現在地が取れない場合は東京駅のままにする
         }
+    }
+
+    /// シートで隠れていない上側の中央に coordinate が来る表示範囲を返す。
+    /// 地図の中心に置くとシートの裏に隠れてしまうので、隠れる高さの半分だけ中心を南へずらす。
+    private func regionShowing(_ coordinate: CLLocationCoordinate2D) -> MKCoordinateRegion {
+        let span = visibleRegion?.span ?? Self.initialSpan
+        let coveredFraction: Double = switch sheetDetent {
+        case .fraction(0.35): 0.35
+        case .medium: 0.5
+        default: 0 // .large では地図がほぼ見えないので、ずらさない
+        }
+        let center = CLLocationCoordinate2D(
+            latitude: coordinate.latitude - span.latitudeDelta * coveredFraction / 2,
+            longitude: coordinate.longitude
+        )
+        return MKCoordinateRegion(center: center, span: span)
     }
 
     private func open(_ article: WikiArticle) {
