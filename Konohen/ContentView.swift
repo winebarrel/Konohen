@@ -3,7 +3,7 @@ import MapKit
 import SwiftUI
 
 struct ContentView: View {
-    private static let initialSpan = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+    private static let initialSpan = MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
 
     // 現在地が取れるまでは東京駅を表示する
     @State private var position: MapCameraPosition = .region(
