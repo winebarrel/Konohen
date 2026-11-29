@@ -18,6 +18,8 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showSheet = false
+    /// 地図上で選択中の記事の ID。MapKit は選択中のピンを一番上に表示する
+    @State private var selectedArticleID: WikiArticle.ID?
     @State private var sheetDetent: PresentationDetent = .fraction(0.35)
     /// 地図に今表示されている範囲 (ズームの大きさを保つために使う)
     @State private var visibleRegion: MKCoordinateRegion?
@@ -28,7 +30,7 @@ struct ContentView: View {
 
     var body: some View {
         MapReader { proxy in
-            Map(position: $position) {
+            Map(position: $position, selection: $selectedArticleID) {
                 UserAnnotation()
 
                 if let tappedCoordinate {
@@ -43,13 +45,9 @@ struct ContentView: View {
 
                 ForEach(articles) { article in
                     Annotation(article.title, coordinate: article.coordinate) {
-                        Button {
-                            open(article)
-                        } label: {
-                            CategoryPin(category: article.category, isSelected: path.last == article)
-                        }
-                        .buttonStyle(.plain)
+                        CategoryPin(category: article.category, isSelected: path.last == article)
                     }
+                    .tag(article.id)
                 }
             }
             .onMapCameraChange(frequency: .onEnd) { context in
@@ -88,7 +86,15 @@ struct ContentView: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             .presentationContentInteraction(.scrolls)
         }
+        .onChange(of: selectedArticleID) { _, id in
+            // ピンがタップされたら記事を開く
+            if let id, path.last?.id != id, let article = articles.first(where: { $0.id == id }) {
+                open(article)
+            }
+        }
         .onChange(of: path) { _, newPath in
+            // 一覧から選んだときも、そのピンを選択中にして一番上に表示する
+            selectedArticleID = newPath.last?.id
             if let article = newPath.last {
                 withAnimation {
                     position = .region(regionShowing(article.coordinate))
