@@ -43,11 +43,12 @@ struct ContentView: View {
                         Button {
                             open(article)
                         } label: {
-                            Image(systemName: "book.closed.fill")
+                            article.category.icon
                                 .font(.caption)
                                 .foregroundStyle(.white)
+                                .frame(width: 16, height: 16)
                                 .padding(6)
-                                .background(Circle().fill(path.last == article ? Color.red : Color.orange))
+                                .background(Circle().fill(path.last == article ? Color.red : article.category.color))
                                 .overlay(Circle().stroke(.white, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
