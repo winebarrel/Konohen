@@ -111,7 +111,7 @@ struct ContentView: View {
     }
 
     /// 起動後に最初の現在地が取れたら、地図をそこへ移動する。
-    /// それまでにユーザーが地図を動かすかタップしていたら移動しない。
+    /// それまでにユーザーが地図を動かすか長押しで検索していたら移動しない。
     private func moveToInitialUserLocation() async {
         do {
             for try await update in CLLocationUpdate.liveUpdates() {
