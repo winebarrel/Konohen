@@ -138,9 +138,16 @@ struct WikipediaClient: Sendable {
         return line.wholeMatch(of: japanese) != nil || line.wholeMatch(of: symbolic) != nil
     }
 
+    /// Wikimedia の User-Agent ポリシーに従い、アプリ名・バージョン・連絡先を入れる。
+    /// https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy
+    private static let userAgent: String = {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        return "Konohen/\(version) (https://github.com/winebarrel/Konohen)"
+    }()
+
     private func fetch<T: Decodable>(_ type: T.Type, from url: URL) async throws -> T {
         var request = URLRequest(url: url)
-        request.setValue("Konohen/1.0 (iOS map app)", forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
