@@ -3,10 +3,13 @@ import MapKit
 import SwiftUI
 
 struct ContentView: View {
-    @State private var position: MapCameraPosition = .region(
-        MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 35.6812, longitude: 139.7671), // 東京駅
-            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+    // 現在地を表示し、取得できないときは東京駅を表示する
+    @State private var position: MapCameraPosition = .userLocation(
+        fallback: .region(
+            MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 35.6812, longitude: 139.7671), // 東京駅
+                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+            )
         )
     )
     @State private var tappedCoordinate: CLLocationCoordinate2D?
