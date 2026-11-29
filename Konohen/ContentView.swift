@@ -58,15 +58,16 @@ struct ContentView: View {
                 MapCompass()
                 MapScaleView()
             }
-            .onTapGesture { point in
+            // 1 回のタップは記事のピンの選択に使うので、周辺の検索は長押しにする
+            .gesture(LongPressLocationGesture { point in
                 if let coordinate = proxy.convert(point, from: .local) {
                     search(at: coordinate)
                 }
-            }
+            })
         }
         .overlay(alignment: .bottom) {
             if !showSheet {
-                Text("地図をタップすると周辺のWikipedia記事を表示します")
+                Text("地図を長押しすると周辺のWikipedia記事を表示します")
                     .font(.footnote)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
