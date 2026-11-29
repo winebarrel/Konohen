@@ -105,7 +105,7 @@ struct ArticleDetailView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(article.title)
                         .font(.title2.bold())
-                    Label("タップ地点から \(article.formattedDistance)", systemImage: "location")
+                    Label("ピンから \(article.formattedDistance)", systemImage: "location")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
