@@ -102,6 +102,14 @@ struct ArticleDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(article.title)
+                        .font(.title2.bold())
+                    Label("タップ地点から \(article.formattedDistance)", systemImage: "location")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 if let url = article.thumbnailURL {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFit()
@@ -110,14 +118,6 @@ struct ArticleDetailView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: 240)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(article.title)
-                        .font(.title2.bold())
-                    Label("タップ地点から \(article.formattedDistance)", systemImage: "location")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
                 Text(article.extract.isEmpty ? "概要はありません。" : article.extract)
