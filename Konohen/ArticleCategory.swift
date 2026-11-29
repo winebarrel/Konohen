@@ -14,17 +14,18 @@ enum ArticleCategory: CaseIterable, Sendable {
     case organization
     case other
 
-    /// ピンに表示するアイコン
+    /// ピンに表示するアイコン。size はアイコンを収める枠の一辺の長さ
     @ViewBuilder
-    var icon: some View {
+    func icon(size: CGFloat) -> some View {
         switch self {
         case .hotSpring:
             // SF Symbols に温泉がないので地図記号の ♨ を使う。
             // U+FE0E で絵文字ではなく文字として表示し、ほかのアイコンと同じ白一色にする
             Text("\u{2668}\u{FE0E}")
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: size * 0.875, weight: .bold))
         default:
             Image(systemName: symbolName)
+                .font(.system(size: size * 0.75))
         }
     }
 
@@ -168,5 +169,22 @@ enum ArticleCategory: CaseIterable, Sendable {
     init(classIDs: some Collection<String>) {
         let ids = Set(classIDs)
         self = Self.allCases.first { !$0.classIDs.isDisjoint(with: ids) } ?? .other
+    }
+}
+
+/// 種別のアイコンを色付きの丸で囲んだピン。地図と記事一覧で使う。
+struct CategoryPin: View {
+    let category: ArticleCategory
+    var isSelected = false
+    /// アイコンを収める枠の一辺の長さ
+    var size: CGFloat = 16
+
+    var body: some View {
+        category.icon(size: size)
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .padding(size * 0.375)
+            .background(Circle().fill(isSelected ? Color.red : category.color))
+            .overlay(Circle().stroke(.white, lineWidth: 1.5))
     }
 }

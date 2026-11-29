@@ -59,7 +59,8 @@ private struct ArticleRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center, spacing: 6) {
+                    CategoryPin(category: article.category, size: 11)
                     Text(article.title)
                         .font(.headline)
                         .lineLimit(1)
