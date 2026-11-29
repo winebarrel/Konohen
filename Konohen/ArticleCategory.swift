@@ -184,7 +184,11 @@ struct CategoryPin: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .padding(size * 0.375)
-            .background(Circle().fill(isSelected ? Color.red : category.color))
-            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+            .background(Circle().fill(category.color))
+            .overlay(Circle().stroke(isSelected ? Color.black : Color.white, lineWidth: isSelected ? 2.5 : 1.5))
+            // 選択中は種別の色のまま、縁を黒く太くし、拡大して影を付ける
+            .scaleEffect(isSelected ? 1.35 : 1)
+            .shadow(color: .black.opacity(isSelected ? 0.35 : 0), radius: 3)
+            .animation(.spring(duration: 0.25), value: isSelected)
     }
 }
