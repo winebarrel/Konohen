@@ -2,8 +2,7 @@
 
 地図をタップすると、その周辺にあるWikipediaの記事を表示するiOSアプリです。散歩中や旅先で「この辺に何がある？」と思ったときに、近くの駅、寺社、公園、建物などの記事をすぐに読めます。
 
-<!-- スクリーンショット: 地図のピンと周辺記事の一覧 -->
-<!-- スクリーンショット: 記事の詳細画面 -->
+![](https://github.com/user-attachments/assets/c6abe68d-521f-4ec1-bf10-3ee143ea6756) ![](https://github.com/user-attachments/assets/5c306cb6-1f2f-4636-a89e-19e16053e0dd)
 
 ## 主な機能
 
