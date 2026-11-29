@@ -3,13 +3,13 @@ import MapKit
 import SwiftUI
 
 struct ContentView: View {
-    // 現在地を表示し、取得できないときは東京駅を表示する
-    @State private var position: MapCameraPosition = .userLocation(
-        fallback: .region(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(latitude: 35.6812, longitude: 139.7671), // 東京駅
-                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-            )
+    private static let initialSpan = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+
+    // 現在地が取れるまでは東京駅を表示する
+    @State private var position: MapCameraPosition = .region(
+        MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 35.6812, longitude: 139.7671), // 東京駅
+            span: initialSpan
         )
     )
     @State private var tappedCoordinate: CLLocationCoordinate2D?
@@ -99,6 +99,30 @@ struct ContentView: View {
         }
         .onAppear {
             locationManager.requestWhenInUseAuthorization()
+        }
+        .task {
+            await moveToInitialUserLocation()
+        }
+    }
+
+    /// 起動後に最初の現在地が取れたら、地図をそこへ移動する。
+    /// それまでにユーザーが地図を動かすかタップしていたら移動しない。
+    private func moveToInitialUserLocation() async {
+        do {
+            for try await update in CLLocationUpdate.liveUpdates() {
+                if update.authorizationDenied || update.authorizationDeniedGlobally {
+                    return
+                }
+                guard let location = update.location else { continue }
+                if !position.positionedByUser && tappedCoordinate == nil {
+                    withAnimation {
+                        position = .region(MKCoordinateRegion(center: location.coordinate, span: Self.initialSpan))
+                    }
+                }
+                return
+            }
+        } catch {
+            // 現在地が取れない場合は東京駅のままにする
         }
     }
 
