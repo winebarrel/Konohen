@@ -99,6 +99,14 @@ struct ArticleDetailView: View {
     let article: WikiArticle
     @State private var showSafari = false
 
+    /// 「出典: Wikipedia「記事名」(CC BY-SA 4.0)」。ライセンスだけ下線付きのリンクにする
+    private var attribution: AttributedString {
+        var license = AttributedString("CC BY-SA 4.0")
+        license.link = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/deed.ja")
+        license.underlineStyle = .single
+        return AttributedString("出典: Wikipedia「\(article.title)」 (") + license + AttributedString(")")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -123,6 +131,12 @@ struct ArticleDetailView: View {
                 Text(article.extract.isEmpty ? "概要はありません。" : article.extract)
                     .font(.body)
                     .textSelection(.enabled)
+
+                // Wikipedia の文章は CC BY-SA 4.0 なので、出典とライセンスを示す
+                Text(attribution)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .tint(.secondary) // リンクも青ではなく周りと同じ灰色にする
 
                 Button {
                     showSafari = true
