@@ -89,7 +89,7 @@ struct WikipediaClient: Sendable {
             return WikiArticle(
                 id: page.pageid,
                 title: page.title,
-                extract: page.extract ?? "",
+                extract: Self.removingLeadingCoordinates(page.extract ?? ""),
                 latitude: coord.lat,
                 longitude: coord.lon,
                 thumbnailURL: page.thumbnail.flatMap { URL(string: $0.source) },
@@ -117,6 +117,25 @@ struct WikipediaClient: Sendable {
         return decoded.entities.mapValues { entity in
             (entity.claims?.instanceOf ?? []).compactMap { $0.mainsnak.datavalue?.value.id }
         }
+    }
+
+    /// 記事冒頭の座標だけの行 (例: 「北緯35度42分45.3秒 東経139度47分42.9秒」) を取り除く。
+    /// 座標を冒頭に表示する書き方の記事では、概要のテキストにその座標が入ってしまうため。
+    static func removingLeadingCoordinates(_ text: String) -> String {
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        while let first = lines.first, isCoordinateLine(first) {
+            lines.removeFirst()
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func isCoordinateLine(_ line: Substring) -> Bool {
+        let line = line.trimmingCharacters(in: .whitespaces)
+        // 日本語版: 北緯35度42分45.3秒 東経139度47分42.9秒
+        let japanese = #/(北緯|南緯)[0-9.度分秒 ]+(東経|西経)[0-9.度分秒 ]+/#
+        // 英語版など: 35°42′45.3″N 139°47′42.9″E
+        let symbolic = #/[0-9.°′″'" ]+[NS][ ,]+[0-9.°′″'" ]+[EW]/#
+        return line.wholeMatch(of: japanese) != nil || line.wholeMatch(of: symbolic) != nil
     }
 
     private func fetch<T: Decodable>(_ type: T.Type, from url: URL) async throws -> T {
