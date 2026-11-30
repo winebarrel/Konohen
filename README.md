@@ -1,5 +1,7 @@
 # この辺 - Konohen
 
+[![](https://github.com/user-attachments/assets/e5fdb92f-a996-476f-8bb0-aa05c2b7d447)](https://apps.apple.com/jp/app/simpleresize/id6840592756)
+
 地図を長押しすると、その周辺にあるWikipediaの記事を表示するiOSアプリです。散歩中や旅先で「この辺に何がある？」と思ったときに、近くの駅、寺社、公園、建物などの記事をすぐに読めます。
 
 ![](https://github.com/user-attachments/assets/c410efe7-988c-4a0e-9fa2-f5f07aa92a30) ![](https://github.com/user-attachments/assets/3a06e515-9a67-458e-93b8-6f2225a6f0c3)
