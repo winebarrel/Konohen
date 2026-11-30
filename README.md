@@ -1,4 +1,4 @@
-# この辺 - Konohen
+# この辺 - Konohen [![Build](https://github.com/winebarrel/Konohen/actions/workflows/build.yml/badge.svg)](https://github.com/winebarrel/Konohen/actions/workflows/build.yml)
 
 [![](https://github.com/user-attachments/assets/e5fdb92f-a996-476f-8bb0-aa05c2b7d447)](https://apps.apple.com/jp/app/simpleresize/id6840592756)
 
